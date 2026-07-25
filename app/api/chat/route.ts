@@ -4,6 +4,7 @@ import { streamClaude } from "@/lib/claude";
 import { streamOpenAI } from "@/lib/openai";
 import { streamGroq } from "@/lib/groq";
 import { embedText, cosineSimilarity } from "@/lib/embeddings";
+import { PERSONAS } from "@/lib/personas";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ const BASE_SYSTEM_PROMPT =
 
 export async function POST(req: NextRequest) {
   try {
-    const { conversationId, message, model } = await req.json();
+    const { conversationId, message, model, persona } = await req.json();
 
     if (!conversationId || !message || !model) {
       return new Response("Missing conversationId, message, or model", {
@@ -36,9 +37,12 @@ export async function POST(req: NextRequest) {
       content: m.content,
     }));
 
+    // Persona system prompt, if this conversation is with one of the AI team
+    const personaData = persona ? PERSONAS[persona] : null;
+    let systemPrompt = personaData ? personaData.systemPrompt : BASE_SYSTEM_PROMPT;
+
     // Retrieval-augmented context: if the user has uploaded docs, pull the most
     // relevant chunks and inject them into the system prompt.
-    let systemPrompt = BASE_SYSTEM_PROMPT;
     try {
       const chunkCount = await prisma.chunk.count();
       if (chunkCount > 0) {
@@ -60,7 +64,7 @@ export async function POST(req: NextRequest) {
           const context = scored
             .map((s: Scored) => `[from ${s.filename}]\n${s.content}`)
             .join("\n\n---\n\n");
-          systemPrompt = `${BASE_SYSTEM_PROMPT}\n\nUse the following context from the user's uploaded documents if relevant to their question. If it's not relevant, ignore it and answer normally.\n\n${context}`;
+          systemPrompt = `${systemPrompt}\n\nUse the following context from the user's uploaded documents if relevant to their question. If it's not relevant, ignore it and answer normally.\n\n${context}`;
         }
       }
     } catch (err) {

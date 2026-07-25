@@ -13,8 +13,8 @@ const body = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "My AI Chat",
-  description: "A personal AI chat, powered by whichever model you want.",
+  title: "JLSS.AI",
+  description: "Your intelligent learning assistant, reimagined as a premium AI platform.",
 };
 
 export default function RootLayout({

@@ -1,14 +1,11 @@
-// This project uses Turso (libsql) as a SQLite-compatible DB that works on Vercel serverless.
-// For pure local dev you can also point DATABASE_URL at a local file: "file:./dev.db"
-
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Conversation {

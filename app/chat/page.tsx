@@ -8,6 +8,18 @@ type ModelId = "groq";
 
 type PaneSide = "left" | "right" | null;
 
+interface SpeechRecognitionLike extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: { results: { [index: number]: { [index: number]: { transcript: string } } } }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
 export default function Home() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -27,16 +39,16 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [composerHeight, setComposerHeight] = useState(56);
-  const [streamingText, setStreamingText] = useState("");
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   const requestModel: ModelId = "groq";
 
   useEffect(() => {
     refreshConversations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -160,7 +172,6 @@ export default function Home() {
     setMessages((m) => [...m, userMsg, { role: "assistant", content: "", model: requestModel }]);
     setInput("");
     setComposerHeight(56);
-    setStreamingText("");
     if (composerRef.current) {
       composerRef.current.style.height = "56px";
     }
@@ -245,7 +256,11 @@ export default function Home() {
   }
 
   function toggleMic() {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert("Voice input isn't supported in this browser — try Chrome.");
       return;
@@ -259,7 +274,7 @@ export default function Home() {
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = "en-US";
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       setInput((prev) => (prev ? prev + " " + transcript : transcript));
     };
@@ -524,7 +539,10 @@ export default function Home() {
                       style={{ height: `${composerHeight}px` }}
                     />
                     <div className="flex shrink-0 items-center gap-2">
-                      <button className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-sm transition hover:border-cyan-400/40 hover:text-cyan-200">
+                      <button
+                        onClick={toggleMic}
+                        className={`flex h-10 w-10 items-center justify-center rounded-2xl border text-sm transition ${listening ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-200" : "border-white/10 bg-white/[0.04] hover:border-cyan-400/40 hover:text-cyan-200"}`}
+                      >
                         🎤
                       </button>
                       <button className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-sm transition hover:border-cyan-400/40 hover:text-cyan-200">
